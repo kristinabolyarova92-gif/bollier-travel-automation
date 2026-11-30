@@ -1,35 +1,41 @@
-
 import requests
+import json
 from bs4 import BeautifulSoup
+from urllib.parse import urljoin
 
-url = "https://travel.bolliereventsgroup.com/kalendar/ekskurzii-i-pochivki-noemvri/11"
+url = "https://travel.bolliereventsgroup.com/destinacii/egipet/104"
 
-try:
-    response = requests.get(
-        url,
-        timeout=30,
-        headers={"User-Agent": "Mozilla/5.0"}
-    )
-  
-    print("HTTP status:", response.status_code)
-    print("Response headers:", dict(response.headers))
-    print("Response preview:", response.text[:500])
-    response.raise_for_status()
+response = requests.get(
+    url,
+    timeout=30,
+    headers={"User-Agent": "Mozilla/5.0"}
+)
+response.raise_for_status()
 
+soup = BeautifulSoup(response.text, "html.parser")
 
-    soup = BeautifulSoup(response.text, "html.parser")
+def get_text(element, selector):
+    node = element.select_one(selector)
+    return node.get_text(" ", strip=True) if node else None
 
-    for tag in soup(["script", "style", "nav", "footer"]):
-        tag.decompose()
+offers = []
 
-    text = soup.get_text(" ", strip=True)
+for item in soup.select("a.offer-item[href]"):
+    offers.append({
+        "destination": "Египет",
+        "title": get_text(item, "h2.title"),
+        "transport": get_text(item, ".transport"),
+        "duration": get_text(item, ".info.location"),
+        "date": get_text(item, ".info.date"),
+        "price_from": get_text(item, ".prices"),
+        "url": urljoin(url, item["href"])
+    })
 
-    print("HTTP status:", response.status_code)
-    print("Page title:", soup.title.get_text(strip=True) if soup.title else "None")
-    print("Text length:", len(text))
-    print("First 3000 characters:")
-    print(text[:3000])
+if not offers:
+    raise RuntimeError("No offers found")
 
-except requests.RequestException as error:
-    print("ERROR:", error)
-    raise
+with open("offers_egypt.json", "w", encoding="utf-8") as file:
+    json.dump(offers, file, ensure_ascii=False, indent=2)
+
+print("Total offers:", len(offers))
+print(json.dumps(offers[:3], ensure_ascii=False, indent=2))
