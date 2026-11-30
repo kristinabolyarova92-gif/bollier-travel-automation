@@ -11,7 +11,7 @@ response = requests.get(
     headers={"User-Agent": "Mozilla/5.0"}
 )
 response.raise_for_status()
-
+response.encoding = "utf-8"
 soup = BeautifulSoup(response.text, "html.parser")
 
 def get_text(element, selector):
